@@ -1,17 +1,31 @@
- "use client";
-import { useState } from "react";
-import { supabase } from "@/lib/supabase";
-export default function Newsletters() {
-  const [email,setEmail] = useState(""); const [message,setMessage] = useState(""); const [busy,setBusy] = useState(false);
-  async function submit(e:React.FormEvent) {
-    e.preventDefault(); setMessage("");
-    if (!supabase) { setMessage("Newsletter is not configured yet. Please try again later."); return; }
-    setBusy(true);
-    const {error} = await supabase.from("newsletter_subscribers").insert({email:email.trim().toLowerCase()});
-    setBusy(false); setMessage(error ? (error.code === "23505" ? "This email is already subscribed." : "Could not subscribe. Please try again.") : "Thank you. You are subscribed!");
-    if (!error) setEmail("");
-  }
-  return <main className="site-wrap article-layout"><span className="kicker">Stay informed</span><h1>Swift Newsletters</h1><p>Get important headlines and stories delivered to your inbox.</p>
-    <form className="form-box" onSubmit={submit}><label htmlFor="email">Email address</label><input className="field" id="email" type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/><button className="btn" disabled={busy}>{busy ? "Subscribing..." : "Subscribe"}</button>{message && <p role="status">{message}</p>}</form>
+import Link from "next/link";
+import { getLatestNews } from "@/lib/news";
+import { getPublishedArticles } from "@/lib/published";
+
+export const revalidate = 600;
+export default async function Home() {
+  const [stories, published] = await Promise.all([getLatestNews(), getPublishedArticles()]);
+  const lead = stories[0];
+  const side = stories.slice(1,4);
+  return <main className="site-wrap">
+    <div className="hero-grid">
+      {lead ? <a className="hero-main" href={lead.link} target="_blank" rel="noreferrer" style={lead.image ? {backgroundImage:`url("${lead.image}")`} : {}}>
+        <span className="pill">{lead.source} · {lead.category}</span><h1>{lead.title}</h1><p>{lead.description}</p><span className="meta" style={{color:"#eee"}}>Read original report ↗</span>
+      </a> : <div className="hero-main"><span className="pill">Swift News</span><h1>Global news. Clear perspectives.</h1><p>Latest headlines are temporarily unavailable. Please refresh shortly.</p></div>}
+      <div className="hero-side">{side.map((s)=><article className="side-story" key={s.link}><span className="kicker">{s.category} · {s.source}</span><h3><a href={s.link} target="_blank" rel="noreferrer">{s.title}</a></h3><p className="meta">{s.description}</p></article>)}</div>
+    </div>
+    {published.length > 0 && <>
+      <h2 className="section-title">Swift News stories</h2>
+      <div className="news-grid">{published.slice(0,6).map(a=><article className="story-card" key={a.id}>
+        {a.image_url ? <Link href={`/article/${a.slug}`}><img className="story-image" src={a.image_url} alt="" /></Link> : <div className="story-image" />}
+        <span className="kicker">{a.category || "News"}</span><h3><Link href={`/article/${a.slug}`}>{a.title}</Link></h3><p>{a.excerpt}</p><span className="meta">{a.author || "Swift News"}</span>
+      </article>)}</div>
+    </>}
+    <h2 className="section-title">Latest headlines</h2>
+    {stories.length ? <div className="news-grid">{stories.slice(0,18).map((s)=><article className="story-card" key={s.link}>
+      {s.image ? <a href={s.link} target="_blank" rel="noreferrer"><img className="story-image" src={s.image} alt="" /></a> : <div className="story-image" />}
+      <span className="kicker">{s.category} · {s.source}</span><h3><a href={s.link} target="_blank" rel="noreferrer">{s.title}</a></h3><p>{s.description}</p><span className="meta">{s.pubDate ? new Date(s.pubDate).toLocaleString("en", {dateStyle:"medium"}) : ""}</span>
+    </article>)}</div> : <p className="notice">News feeds could not be loaded right now. Check back shortly.</p>}
+    <div className="form-box"><h2>Get the Swift News briefing</h2><p>Sign up for updates and the latest headlines.</p><Link className="btn" href="/newsletters">Join the newsletter</Link></div>
   </main>;
 }
