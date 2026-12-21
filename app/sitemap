@@ -1,2 +1,0 @@
-import type { MetadataRoute } from "next";
-export default function sitemap(): MetadataRoute.Sitemap { const base="https://swift-news-psi.vercel.app"; return ["","about","newsletters","admin","category/news","category/sport","category/business","category/technology","category/health","category/culture","category/arts","category/travel","category/earth"].map(path=>({url:`${base}/${path}`,lastModified:new Date()})); }
